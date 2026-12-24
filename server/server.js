@@ -26,7 +26,21 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+
+// Trust reverse proxy headers (required for secure cookies & rate limits on Vercel)
+app.set('trust proxy', 1);
+
+// Allowed CORS origins (same-origin requests have no Origin header and are always allowed)
+const allowedOrigins = new Set(
+  [
+    process.env.CLIENT_URL,
+    'http://localhost:5173',
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : null,
+  ].filter(Boolean)
+);
 
 // Security HTTP headers
 app.use(helmet());
@@ -34,7 +48,12 @@ app.use(helmet());
 // CORS configured for httpOnly cookie authentication
 app.use(
   cors({
-    origin: CLIENT_URL,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} is not allowed by CORS`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -77,14 +96,15 @@ app.use('/api/admin', adminRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-const startServer = async () => {
+// Start HTTP listener locally; on Vercel, export the Express app directly
+if (!process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(
       `🚀 BlogSphere AI server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`
     );
   });
 
-  await connectDB();
-};
+  connectDB();
+}
 
-startServer();
+export default app;

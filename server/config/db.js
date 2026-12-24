@@ -7,6 +7,8 @@ const READY_STATE_LABELS = {
   3: 'disconnecting',
 };
 
+let connectionPromise = null;
+
 export const isMongoUriConfigured = (uri) => {
   if (!uri || typeof uri !== 'string') return false;
   const trimmed = uri.trim();
@@ -33,23 +35,31 @@ export const getDbStatus = () => {
   };
 };
 
+// Reuses the active Mongoose connection across serverless invocations
 const connectDB = async () => {
-  const uri = process.env.MONGODB_URI;
+  if (isDbConnected()) return true;
 
+  const uri = process.env.MONGODB_URI;
   if (!isMongoUriConfigured(uri)) {
     console.warn('⚠️  MONGODB_URI is not configured yet in server/.env (skipping DB connection).');
     return false;
   }
 
-  try {
-    const conn = await mongoose.connect(uri);
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
-    return true;
-  } catch (error) {
-    console.error(`❌ MongoDB connection error: ${error.message}`);
-    console.error('⚠️  Server will remain online; DB-backed routes will return 503 until connected.');
-    return false;
+  if (!connectionPromise) {
+    connectionPromise = mongoose
+      .connect(uri, { serverSelectionTimeoutMS: 8000 })
+      .then((conn) => {
+        console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+        return true;
+      })
+      .catch((error) => {
+        connectionPromise = null;
+        console.error(`❌ MongoDB connection error: ${error.message}`);
+        return false;
+      });
   }
+
+  return connectionPromise;
 };
 
 export default connectDB;

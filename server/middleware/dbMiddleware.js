@@ -1,13 +1,18 @@
-import { isDbConnected } from '../config/db.js';
+import connectDB, { isDbConnected } from '../config/db.js';
 
-// Fail fast with 503 instead of hanging on Mongoose buffering when DB is disconnected
-export const requireDB = (_req, res, next) => {
+// Ensure DB connection on serverless cold starts, then fail fast with 503 if unavailable
+export const requireDB = async (_req, res, next) => {
+  if (!isDbConnected()) {
+    await connectDB();
+  }
+
   if (!isDbConnected()) {
     return res.status(503).json({
       success: false,
       message:
-        'Database is not connected. Configure a valid MONGODB_URI in server/.env and restart the server.',
+        'Database is not connected. Configure a valid MONGODB_URI in environment variables.',
     });
   }
+
   return next();
 };
