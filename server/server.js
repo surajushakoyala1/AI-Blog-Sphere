@@ -83,6 +83,16 @@ if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));
 }
 
+// Root API info route (prevents 404 when visiting the backend URL directly)
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'BlogSphere AI API is running',
+    health: '/api/health',
+    docs: 'Frontend runs on http://localhost:5173 in development.',
+  });
+});
+
 // API Routes
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
