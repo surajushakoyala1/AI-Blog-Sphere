@@ -2,6 +2,10 @@
 
 A full-stack, AI-powered blog management system built with **React + Vite + Tailwind CSS**, **Node.js + Express.js**, **MongoDB Atlas + Mongoose**, **JWT (`httpOnly` cookies) + bcrypt**, **Google Gemini API (`@google/genai`)**, **ImageKit**, and **`@uiw/react-md-editor`**.
 
+## Live Demo
+- **App:** https://server-gamma-six-84.vercel.app/
+- **System Status:** https://server-gamma-six-84.vercel.app/status
+
 ## Roles & Permissions (3-Tier RBAC)
 | Role | Capabilities |
 |---|---|
