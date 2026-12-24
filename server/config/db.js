@@ -7,7 +7,12 @@ const READY_STATE_LABELS = {
   3: 'disconnecting',
 };
 
-let connectionPromise = null;
+// Persist connection cache across serverless invocations
+const globalCache = globalThis.__blogsphereMongoose || {
+  promise: null,
+  lastError: null,
+};
+globalThis.__blogsphereMongoose = globalCache;
 
 export const isMongoUriConfigured = (uri) => {
   if (!uri || typeof uri !== 'string') return false;
@@ -25,6 +30,8 @@ export const isMongoUriConfigured = (uri) => {
 
 export const isDbConnected = () => mongoose.connection.readyState === 1;
 
+export const getLastDbError = () => globalCache.lastError;
+
 export const getDbStatus = () => {
   const state = mongoose.connection.readyState;
   return {
@@ -32,6 +39,7 @@ export const getDbStatus = () => {
     status: READY_STATE_LABELS[state] || 'unknown',
     configured: isMongoUriConfigured(process.env.MONGODB_URI),
     host: state === 1 ? mongoose.connection.host : null,
+    ...(state !== 1 && globalCache.lastError && { error: globalCache.lastError }),
   };
 };
 
@@ -41,25 +49,35 @@ const connectDB = async () => {
 
   const uri = process.env.MONGODB_URI;
   if (!isMongoUriConfigured(uri)) {
-    console.warn('⚠️  MONGODB_URI is not configured yet in server/.env (skipping DB connection).');
+    globalCache.lastError = 'MONGODB_URI is missing or still uses placeholder values.';
+    console.warn('⚠️  MONGODB_URI is not configured yet (skipping DB connection).');
     return false;
   }
 
-  if (!connectionPromise) {
-    connectionPromise = mongoose
-      .connect(uri, { serverSelectionTimeoutMS: 8000 })
+  if (!globalCache.promise) {
+    globalCache.lastError = null;
+    globalCache.promise = mongoose
+      .connect(uri, {
+        serverSelectionTimeoutMS: 20000,
+        connectTimeoutMS: 20000,
+        socketTimeoutMS: 45000,
+        maxPoolSize: 10,
+        bufferCommands: false,
+      })
       .then((conn) => {
+        globalCache.lastError = null;
         console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
         return true;
       })
       .catch((error) => {
-        connectionPromise = null;
+        globalCache.promise = null;
+        globalCache.lastError = error.message || 'MongoDB connection failed';
         console.error(`❌ MongoDB connection error: ${error.message}`);
         return false;
       });
   }
 
-  return connectionPromise;
+  return globalCache.promise;
 };
 
 export default connectDB;

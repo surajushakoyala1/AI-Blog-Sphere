@@ -1,5 +1,5 @@
 import express from 'express';
-import { getDbStatus } from '../config/db.js';
+import connectDB, { getDbStatus, isDbConnected } from '../config/db.js';
 import { isGeminiConfigured } from '../utils/geminiClient.js';
 import { isImageKitConfigured } from '../utils/imagekit.js';
 
@@ -8,7 +8,11 @@ const router = express.Router();
 // @desc    Health check endpoint
 // @route   GET /api/health
 // @access  Public
-router.get('/', (_req, res) => {
+router.get('/', async (_req, res) => {
+  if (!isDbConnected()) {
+    await connectDB();
+  }
+
   res.status(200).json({
     success: true,
     message: 'BlogSphere AI API is running',

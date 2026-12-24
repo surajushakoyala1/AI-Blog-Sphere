@@ -106,15 +106,15 @@ app.use('/api/admin', adminRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-// Start HTTP listener locally; on Vercel, export the Express app directly
+// Start HTTP listener locally; on Vercel, export the Express app directly and pre-warm DB
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(
       `🚀 BlogSphere AI server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`
     );
   });
-
-  connectDB();
 }
+
+connectDB();
 
 export default app;
